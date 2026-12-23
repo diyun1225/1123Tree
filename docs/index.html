@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffd6e7">
+  <meta name="description" content="Gesture Tree｜掌心聖誕 — 結合 GDG 四色風格、聖誕節與手勢互動的 3D 互動聖誕樹網站。">
+  <title>Gesture Tree｜掌心聖誕</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f2f8ff'/%3E%3Cpolygon points='32,8 14,48 50,48' fill='%2334A853'/%3E%3Crect x='28' y='48' width='8' height='8' rx='2' fill='%238c5a3c'/%3E%3Ccircle cx='32' cy='10' r='5' fill='%23FBBC04'/%3E%3Ccircle cx='25' cy='31' r='3.5' fill='%234285F4'/%3E%3Ccircle cx='38' cy='39' r='3.5' fill='%23EA4335'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 頂部四色聖誕燈串 -->
+  <div class="garland-bar" aria-hidden="true">
+    <svg class="garland-svg" viewBox="0 0 1440 72" preserveAspectRatio="none">
+      <path
+        class="garland-wire"
+        d="M -20 12 Q 160 58 360 18 T 720 22 T 1080 18 T 1460 12"
+        fill="none"
+      />
+    </svg>
+    <div class="garland-bulbs" id="garland-bulbs"></div>
+  </div>
+
+  <!-- 背景飄雪與程式括號裝飾層 -->
+  <div class="ambient-layer" id="ambient-layer" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- 上下結構：上方全寬大聖誕樹主角列（整合精簡頁首＋霓虹跑馬燈），下方四欄功能模組同一列 -->
+    <main class="stage-workspace">
+      <!-- 全寬大主角：3D 互動聖誕樹舞台與操作列 -->
+      <section class="tree-hero" aria-label="3D 粒子聖誕樹舞台">
+        <!-- 整合後的單一精簡無名標題列 -->
+        <header class="wretch-unified-bar">
+          <div class="wretch-unified-left">
+            <span class="wretch-logo">♥ 掌心小站 Wretch</span>
+            <span class="wretch-date-badge">DEC 23</span>
+            <h1 class="wretch-post-title">Gesture Tree｜掌心聖誕 🎄✨</h1>
+          </div>
+          <div class="wretch-unified-right">
+            <span>天氣：下奶蛋 🥚</span>
+            <span class="wretch-sep">｜</span>
+            <span>今日人氣：<b>64</b></span>
+            <span class="wretch-sep">｜</span>
+            <span>累積人氣：<b>8964</b></span>
+          </div>
+        </header>
+
+        <!-- 緊貼標題列與聖誕樹之間的七彩霓虹許願跑馬燈 -->
+        <div class="wish-marquee-bar" role="region" aria-label="聖誕願望跑馬燈">
+          <span class="wish-marquee-badge" aria-hidden="true">📢 許願廣播 ♥</span>
+          <div class="wish-marquee-viewport">
+            <div class="wish-marquee-track" id="wish-marquee-track">
+              <span class="wish-marquee-item" id="wish-marquee-text-a"></span>
+              <span class="wish-marquee-item" id="wish-marquee-text-b" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tree-stage-card">
+          <div class="stage-backdrop-glow" aria-hidden="true"></div>
+          <div class="stage-bracket stage-bracket-left" aria-hidden="true">&lt;</div>
+          <div class="stage-bracket stage-bracket-right" aria-hidden="true">/&gt;</div>
+
+          <div
+            class="tree-canvas-wrap"
+            id="tree-stage"
+            role="application"
+            aria-label="可左右拖曳旋轉的 3D 粒子聖誕樹"
+            tabindex="0"
+          >
+            <div class="stage-loading" id="stage-loading">
+              <div class="loading-spinner" aria-hidden="true"></div>
+              <span>正在點亮 3D 粒子聖誕樹…</span>
+            </div>
+          </div>
+
+          <!-- 未召喚聖誕樹時的雙手召喚魔法陣提示（達成手勢後平滑淡出） -->
+          <div class="summon-overlay" id="summon-overlay" role="region" aria-label="雙手召喚聖誕樹">
+            <div class="summon-card">
+              <div class="summon-kicker">✨ 掌心召喚儀式 ✨</div>
+              <h2 class="summon-title">雙手一起召喚你的聖誕樹！</h2>
+              <div class="summon-steps">
+                <div class="summon-step" id="summon-step-palm">
+                  <span class="summon-step-icon">🖐️</span>
+                  <span>一隻手：手掌張開</span>
+                  <span class="summon-check" aria-hidden="true">○</span>
+                </div>
+                <div class="summon-step" id="summon-step-dial">
+                  <span class="summon-step-icon">☝️</span>
+                  <span>另一隻手：豎起食指＋輕轉手腕</span>
+                  <span class="summon-check" aria-hidden="true">○</span>
+                </div>
+              </div>
+              <div class="summon-progress-wrap" aria-label="召喚進度">
+                <div class="summon-progress-bar" id="summon-progress-bar"></div>
+              </div>
+              <div class="summon-actions">
+                <button type="button" class="panel-btn panel-btn-primary" id="btn-summon-open-cam">
+                  📷 開啟手勢魔法召喚
+                </button>
+                <button type="button" class="panel-btn panel-btn-ghost" id="btn-summon-direct">
+                  ✨ 直接召喚聖誕樹
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <img
+            src="./assets/nero.png"
+            alt="聖誕尼祿吉祥物"
+            class="stage-mascot-nero"
+            decoding="async"
+          />
+
+          <img
+            src="./assets/miku.png"
+            alt="聖誕初音吉祥物"
+            class="stage-mascot-miku"
+            decoding="async"
+          />
+
+          <!-- 手勢預覽（內嵌於聖誕樹舞台左上角，操作手勢時可直接對照聖誕樹） -->
+          <aside class="stage-gesture-pip" id="stage-gesture-pip" aria-label="手勢預覽與本機鏡頭辨識">
+            <div class="panel-header pip-header">
+              <div class="panel-title-wrap">
+                <span class="panel-code">&lt;&gt;</span>
+                <h2 class="panel-title">手勢預覽</h2>
+              </div>
+              <div class="pip-header-right">
+                <span class="panel-badge badge-standby" id="gesture-status-badge">未啟用</span>
+                <button
+                  type="button"
+                  class="pip-collapse-btn"
+                  id="btn-collapse-gesture"
+                  aria-expanded="true"
+                  aria-label="收合或展開手勢預覽"
+                  title="收合手勢預覽"
+                >−</button>
+              </div>
+            </div>
+
+            <div class="pip-body" id="gesture-pip-body">
+              <div class="gesture-camera-stage" id="gesture-camera-stage" data-state="idle">
+                <video
+                  id="gesture-video"
+                  class="gesture-video"
+                  playsinline
+                  muted
+                  autoplay
+                ></video>
+                <canvas
+                  id="gesture-overlay"
+                  class="gesture-overlay"
+                  aria-label="手部骨架與四色指尖光點疊加層"
+                ></canvas>
+
+                <div class="gesture-standby-cover" id="gesture-standby-cover">
+                  <div class="gesture-illustration gesture-illustration-sm" aria-hidden="true">
+                    <svg viewBox="0 0 88 88" fill="none">
+                      <circle cx="44" cy="44" r="36" stroke="#4285F4" stroke-opacity="0.24" stroke-width="2" stroke-dasharray="5 5"/>
+                      <path
+                        d="M34 55V35.5C34 33.6 35.5 32 37.5 32C39.4 32 41 33.6 41 35.5V43M41 42V30.5C41 28.6 42.6 27 44.5 27C46.4 27 48 28.6 48 30.5V42M48 42.5V33.5C48 31.6 49.6 30 51.5 30C53.4 30 55 31.6 55 33.5V45.5M55 44.5V39.5C55 37.8 56.3 36.5 58 36.5C59.7 36.5 61 37.8 61 39.5V51.5C61 60.5 54 66 45 66C37.2 66 32 61.5 29.5 55.2L25.8 46.8C25 45 25.8 42.8 27.6 42C29.4 41.2 31.5 42 32.3 43.8L34 47.5"
+                        stroke="#0F294A"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="24" cy="24" r="4" fill="#4285F4"/>
+                      <circle cx="67" cy="25" r="3.5" fill="#EA4335"/>
+                      <circle cx="69" cy="61" r="4" fill="#FBBC04"/>
+                      <circle cx="20" cy="60" r="3.5" fill="#34A853"/>
+                    </svg>
+                  </div>
+                  <p class="gesture-standby-text">支援最多 2 隻手即時辨識<br>影像僅於本機處理</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="panel-btn panel-btn-magic"
+                id="btn-toggle-gesture"
+                aria-pressed="false"
+              >
+                ✨ 開啟手勢魔法
+              </button>
+
+              <div class="dial-mode-row" role="radiogroup" aria-label="手勢旋轉靈敏度">
+                <span class="dial-mode-label">靈敏度</span>
+                <div class="dial-mode-pills">
+                  <button
+                    type="button"
+                    class="dial-mode-btn is-active"
+                    role="radio"
+                    aria-checked="true"
+                    data-dial-mode="easy"
+                  >輕鬆</button>
+                  <button
+                    type="button"
+                    class="dial-mode-btn"
+                    role="radio"
+                    aria-checked="false"
+                    data-dial-mode="standard"
+                  >標準</button>
+                  <button
+                    type="button"
+                    class="dial-mode-btn"
+                    role="radio"
+                    aria-checked="false"
+                    data-dial-mode="precise"
+                  >精準</button>
+                </div>
+              </div>
+
+              <p class="gesture-status-msg" id="gesture-status-msg" role="status" aria-live="polite">
+                點擊按鈕啟用鏡頭（需 HTTPS / localhost）
+              </p>
+              <p class="gesture-error-msg" id="gesture-error-msg" role="alert" hidden></p>
+            </div>
+          </aside>
+
+          <!-- 研究生渡劫籤（位於聖誕初音正上方，外表超可愛無害的粉嫩求籤桶，點下去 100% 只出凶籤） -->
+          <button
+            type="button"
+            class="stage-fortune-bucket"
+            id="btn-draw-fortune"
+            aria-label="研究生渡劫籤：點擊搖晃可愛求籤桶抽籤"
+          >
+            <span class="fortune-bucket-sparkles" aria-hidden="true">✦</span>
+            <span class="fortune-bucket-svg-wrap" id="fortune-tube-wrap" aria-hidden="true">
+              <svg class="fortune-bucket-svg" viewBox="0 0 120 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- 飄浮小星星與愛心 -->
+                <circle cx="20" cy="24" r="3" fill="#ffd166"/>
+                <circle cx="101" cy="20" r="2.6" fill="#ff85b3"/>
+                <path d="M98 38 L100 42 L104 44 L100 46 L98 50 L96 46 L92 44 L96 42 Z" fill="#ffd166"/>
+                <path d="M18 46 C18 43.8 21 43.2 22 45.2 C23 43.2 26 43.8 26 46 C26 48.6 22 51 22 51 C22 51 18 48.6 18 46 Z" fill="#ff9ec4"/>
+
+                <!-- 探出桶口的可愛木籤們（搖晃時會跟著跳動） -->
+                <g class="fortune-sticks-group">
+                  <rect x="38" y="14" width="9" height="44" rx="4.5" transform="rotate(-14 42 36)" fill="#ffe5b4" stroke="#c88d55" stroke-width="2.2"/>
+                  <rect x="40" y="14" width="5" height="9" rx="2.5" transform="rotate(-14 42 36)" fill="#ff7eb3"/>
+
+                  <rect x="72" y="15" width="9" height="44" rx="4.5" transform="rotate(15 76 37)" fill="#fff0cc" stroke="#c88d55" stroke-width="2.2"/>
+                  <rect x="74" y="15" width="5" height="9" rx="2.5" transform="rotate(15 76 37)" fill="#ffd166"/>
+
+                  <rect x="49" y="9" width="9.5" height="48" rx="4.75" transform="rotate(-5 54 33)" fill="#fff4d6" stroke="#c88d55" stroke-width="2.2"/>
+                  <rect x="51.2" y="9" width="5" height="10" rx="2.5" transform="rotate(-5 54 33)" fill="#7fd8be"/>
+
+                  <rect x="61" y="11" width="9.5" height="46" rx="4.75" transform="rotate(6 66 34)" fill="#ffe9bd" stroke="#c88d55" stroke-width="2.2"/>
+                  <rect x="63.2" y="11" width="5" height="10" rx="2.5" transform="rotate(6 66 34)" fill="#ff8fb8"/>
+                </g>
+
+                <!-- 籤桶底陰影 -->
+                <ellipse cx="60" cy="118" rx="34" ry="6.5" fill="rgba(217, 74, 138, 0.18)"/>
+
+                <!-- 可愛圓潤粉櫻木頭籤桶本體 -->
+                <path d="M28 46 C28 42 34 39 60 39 C86 39 92 42 92 46 L86 111 C85.5 115.5 76 119 60 119 C44 119 34.5 115.5 34 111 Z" fill="url(#bucketGrad)" stroke="#c76b8f" stroke-width="2.6" stroke-linejoin="round"/>
+
+                <!-- 桶口楕圓深槽 -->
+                <ellipse cx="60" cy="46" rx="32" ry="8.5" fill="#fff7eb" stroke="#c76b8f" stroke-width="2.6"/>
+                <ellipse cx="60" cy="46.5" rx="25" ry="5" fill="#d99a74"/>
+
+                <!-- 可愛蝴蝶結緞帶 -->
+                <path d="M31 63 Q60 70 89 63 L88 70 Q60 77 32 70 Z" fill="#ff7eb3" stroke="#c75284" stroke-width="1.8"/>
+                <path d="M59 68 C50 60 44 65 46 72 C48 77 56 75 59 71 Z" fill="#ff9bc5" stroke="#c75284" stroke-width="1.8"/>
+                <path d="M61 68 C70 60 76 65 74 72 C72 77 64 75 61 71 Z" fill="#ff9bc5" stroke="#c75284" stroke-width="1.8"/>
+                <circle cx="60" cy="70" r="4.2" fill="#ffe082" stroke="#c75284" stroke-width="1.8"/>
+
+                <!-- 無害療癒小笑臉（完全看不出會抽到大凶！） -->
+                <circle cx="47" cy="89" r="3.4" fill="#5e2242"/>
+                <circle cx="45.9" cy="87.8" r="1.15" fill="#ffffff"/>
+                <circle cx="73" cy="89" r="3.4" fill="#5e2242"/>
+                <circle cx="71.9" cy="87.8" r="1.15" fill="#ffffff"/>
+                <!-- 粉紅腮紅 -->
+                <ellipse cx="40.5" cy="94" rx="4.8" ry="2.6" fill="#ff8fb8" opacity="0.65"/>
+                <ellipse cx="79.5" cy="94" rx="4.8" ry="2.6" fill="#ff8fb8" opacity="0.65"/>
+                <!-- 療癒微笑小嘴 -->
+                <path d="M55 92.5 Q60 97.5 65 92.5" stroke="#5e2242" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+
+                <!-- 底部小木牌 -->
+                <rect x="46" y="102" width="28" height="12" rx="6" fill="#fffaf0" stroke="#e09f6d" stroke-width="1.6"/>
+                <text x="60" y="111" text-anchor="middle" font-size="8.2" font-weight="800" fill="#a85575" font-family="sans-serif">御神籤</text>
+
+                <defs>
+                  <linearGradient id="bucketGrad" x1="28" y1="42" x2="92" y2="118" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#fff8ee"/>
+                    <stop offset="55%" stop-color="#ffe8f1"/>
+                    <stop offset="100%" stop-color="#ffd1e3"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </span>
+            <span class="fortune-bucket-label" id="fortune-bucket-label">🌸 研究生渡劫籤</span>
+            <span class="fortune-bucket-hint" id="fortune-bucket-hint">點我搖一搖 ✨</span>
+          </button>
+        </div>
+
+        <!-- 下方單列場景操作列 -->
+        <div class="stage-controls" role="toolbar" aria-label="聖誕樹場景控制列">
+          <button
+            type="button"
+            class="control-btn is-active"
+            id="btn-snow"
+            aria-pressed="true"
+          >
+            <span class="btn-dot dot-blue" aria-hidden="true"></span>
+            <span>下雪</span>
+            <span class="btn-state" id="snow-state">開</span>
+          </button>
+
+          <button
+            type="button"
+            class="control-btn is-active"
+            id="btn-lights"
+            aria-pressed="true"
+          >
+            <span class="btn-dot dot-yellow" aria-hidden="true"></span>
+            <span>點燈</span>
+            <span class="btn-state" id="lights-state">璀璨</span>
+          </button>
+
+          <div class="control-group" role="group" aria-label="粒子形態切換">
+            <button
+              type="button"
+              class="control-btn"
+              id="btn-galaxy"
+              aria-pressed="false"
+            >
+              <span class="btn-dot dot-red" aria-hidden="true"></span>
+              <span>星河</span>
+            </button>
+
+            <button
+              type="button"
+              class="control-btn is-active"
+              id="btn-gather"
+              aria-pressed="true"
+            >
+              <span class="btn-dot dot-green" aria-hidden="true"></span>
+              <span>聚攏</span>
+            </button>
+
+            <button
+              type="button"
+              class="control-btn"
+              id="btn-naidan"
+              aria-pressed="false"
+            >
+              <span aria-hidden="true">🥚</span>
+              <span>奶蛋</span>
+            </button>
+
+            <button
+              type="button"
+              class="control-btn"
+              id="btn-heart"
+              aria-pressed="false"
+            >
+              <span aria-hidden="true">💖</span>
+              <span>愛心</span>
+            </button>
+          </div>
+
+          <div class="theme-switcher" role="radiogroup" aria-label="場景配色切換">
+            <button
+              type="button"
+              class="theme-pill is-active"
+              role="radio"
+              aria-checked="true"
+              data-theme-btn="classic"
+            >
+              <span class="theme-swatch swatch-classic" aria-hidden="true"></span>
+              <span>經典聖誕</span>
+            </button>
+
+            <button
+              type="button"
+              class="theme-pill"
+              role="radio"
+              aria-checked="false"
+              data-theme-btn="champagne"
+            >
+              <span class="theme-swatch swatch-champagne" aria-hidden="true"></span>
+              <span>香檳星光</span>
+            </button>
+
+            <button
+              type="button"
+              class="theme-pill"
+              role="radio"
+              aria-checked="false"
+              data-theme-btn="aurora"
+            >
+              <span class="theme-swatch swatch-aurora" aria-hidden="true"></span>
+              <span>極光雪夜</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="control-btn control-btn-subtle is-active"
+            id="btn-autorotate"
+            aria-pressed="true"
+          >
+            <span class="btn-dot dot-green" aria-hidden="true"></span>
+            <span>自動旋轉</span>
+          </button>
+
+          <button
+            type="button"
+            class="control-btn control-btn-subtle"
+            id="btn-light-mode"
+            data-mode="twinkle"
+          >
+            <span class="btn-dot dot-yellow" aria-hidden="true"></span>
+            <span id="light-mode-label">星光閃爍</span>
+          </button>
+
+          <button type="button" class="control-btn control-btn-reset" id="btn-reset-scene">
+            <span class="btn-icon" aria-hidden="true">↺</span>
+            <span>重設</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 最下方同一列：裝飾盤、手勢預覽、寄一個願望、手勢字典 -->
+      <div class="bottom-dock" aria-label="裝飾盤、手勢與願望工具列">
+        <!-- 1. 裝飾盤 -->
+        <section class="side-panel" aria-label="聖誕樹裝飾盤">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="panel-code">{ }</span>
+              <h2 class="panel-title">裝飾盤</h2>
+            </div>
+            <span class="panel-badge badge-upcoming" id="ornament-count-badge">0 / 24</span>
+          </div>
+
+          <p class="panel-desc" id="ornament-hint">
+            選好裝飾後點樹身掛上，或按「自動掛上」。
+          </p>
+
+          <div class="ornament-grid" id="ornament-palette" role="group" aria-label="選擇聖誕樹裝飾">
+            <button type="button" class="ornament-slot is-selected" data-ornament="bauble" aria-pressed="true">
+              <span class="ornament-emoji" aria-hidden="true">🔴</span>
+              <span class="ornament-name">聖誕球</span>
+            </button>
+
+            <button type="button" class="ornament-slot" data-ornament="star" aria-pressed="false">
+              <span class="ornament-emoji" aria-hidden="true">⭐</span>
+              <span class="ornament-name">星星</span>
+            </button>
+
+            <button type="button" class="ornament-slot" data-ornament="bell" aria-pressed="false">
+              <span class="ornament-emoji" aria-hidden="true">🔔</span>
+              <span class="ornament-name">鈴鐺</span>
+            </button>
+
+            <button type="button" class="ornament-slot" data-ornament="candyCane" aria-pressed="false">
+              <span class="ornament-emoji" aria-hidden="true">🍬</span>
+              <span class="ornament-name">糖果拐杖</span>
+            </button>
+
+            <button type="button" class="ornament-slot" data-ornament="gingerbread" aria-pressed="false">
+              <span class="ornament-emoji" aria-hidden="true">🍪</span>
+              <span class="ornament-name">薑餅人</span>
+            </button>
+
+            <button type="button" class="ornament-slot" data-ornament="stocking" aria-pressed="false">
+              <span class="ornament-emoji" aria-hidden="true">🧦</span>
+              <span class="ornament-name">小襪子</span>
+            </button>
+          </div>
+
+          <div class="ornament-actions">
+            <button type="button" class="panel-btn panel-btn-primary" id="btn-auto-hang">
+              ✨ 自動掛上
+            </button>
+            <button type="button" class="panel-btn panel-btn-ghost" id="btn-clear-ornaments" disabled>
+              清除裝飾
+            </button>
+          </div>
+
+          <p class="ornament-notice" id="ornament-notice" role="status" aria-live="polite"></p>
+        </section>
+
+        <!-- 2. 寄一個願望 & 保存聖誕卡 -->
+        <section class="side-panel side-panel-wish" aria-label="寄一個願望與保存聖誕卡">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="panel-code">✦</span>
+              <h2 class="panel-title">寄一個願望</h2>
+            </div>
+            <span class="wish-counter" id="wish-counter">0 / 60</span>
+          </div>
+
+          <label class="sr-only" for="wish-input">輸入你的聖誕願望（最多 60 字）</label>
+          <textarea
+            id="wish-input"
+            class="wish-textarea"
+            rows="2"
+            placeholder="寫下你的聖誕祝福或願望（支援繁中與 Emoji 🎄✨）"
+          ></textarea>
+
+          <div class="wish-status-row">
+            <span class="wish-saved-hint" id="wish-saved-hint">已自動保存於本機</span>
+            <button type="button" class="wish-clear-link" id="btn-clear-wish">清空</button>
+          </div>
+
+          <div class="wish-preview-box" aria-label="願望預覽">
+            <span class="wish-preview-label">卡片預覽文字</span>
+            <p class="wish-preview-text" id="wish-preview-text"></p>
+          </div>
+
+          <button type="button" class="panel-btn panel-btn-card" id="btn-save-card">
+            🎴 保存聖誕卡（1200×1500）
+          </button>
+        </section>
+
+        <!-- 4. 手勢字典 -->
+        <section class="side-panel side-panel-mascot" aria-label="手勢字典">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="panel-code">📖</span>
+              <h2 class="panel-title">手勢字典</h2>
+            </div>
+            <span class="panel-badge badge-upcoming">Padoru ♪</span>
+          </div>
+          <div class="mascot-widget-body mascot-widget-vertical">
+            <img
+              src="./assets/frieren.png"
+              alt="聖誕芙莉蓮吉祥物"
+              class="mascot-widget-img"
+              decoding="async"
+            />
+            <ol class="gesture-dict-list" aria-label="手勢操作對照表">
+              <li><span class="gesture-num">1.</span><span><strong>🖐️＋☝️ 生成聖誕樹：</strong>一手張掌＋另一手豎食指旋轉（召喚後單手☝️轉腕旋轉）</span></li>
+              <li><span class="gesture-num">2.</span><span><strong>✊✊ 聚攏聖誕樹：</strong>雙手握拳，粒子聚攏成聖誕樹</span></li>
+              <li><span class="gesture-num">3.</span><span><strong>✊ 變奶蛋／碎蛋：</strong>單手握拳變奶蛋，換成別的手勢奶蛋就會碎掉爆漿💥</span></li>
+              <li><span class="gesture-num">4.</span><span><strong>🫶 雙手比愛心：</strong>變身粉紅 3D ASCII 愛心</span></li>
+              <li><span class="gesture-num">5.</span><span><strong>✌️ 比耶派對魔法：</strong>切換主題配色＋自動掛上驚喜裝飾＋灑下星塵✨</span></li>
+            </ol>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 精簡頁尾 -->
+    <footer class="site-footer">
+      <div class="footer-left">
+        <span class="footer-code">&lt;GestureTree /&gt;</span>
+        <span>以 Three.js 打造的四色節慶互動場景</span>
+      </div>
+      <div class="footer-right">
+        <span>提示：左右拖曳旋轉、點樹掛裝飾，完成後可保存直式聖誕卡</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 聖誕卡預覽與下載彈窗 -->
+  <div class="card-modal" id="card-modal" hidden role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
+    <div class="card-modal-backdrop" id="card-modal-backdrop"></div>
+    <div class="card-modal-dialog">
+      <div class="card-modal-header">
+        <div>
+          <h2 class="card-modal-title" id="card-modal-title">專屬聖誕卡預覽</h2>
+          <p class="card-modal-meta">直式 PNG・1200 × 1500（僅含聖誕樹、裝飾與願望）</p>
+        </div>
+        <button type="button" class="card-modal-close" id="btn-close-modal" aria-label="關閉預覽">✕</button>
+      </div>
+
+      <div class="card-preview-stage">
+        <img id="card-preview-img" class="card-preview-img" alt="產生的 Gesture Tree 直式聖誕卡預覽" />
+      </div>
+
+      <div class="card-modal-actions">
+        <button type="button" class="panel-btn panel-btn-primary" id="btn-download-card">
+          ⬇ 下載 PNG 聖誕卡
+        </button>
+        <button type="button" class="panel-btn panel-btn-ghost" id="btn-cancel-modal">
+          返回編輯
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 研究生渡劫籤・粉色聖誕風格神明解籤彈窗 -->
+  <div class="fortune-modal" id="fortune-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fortune-modal-heading">
+    <div class="fortune-modal-backdrop" id="fortune-modal-backdrop"></div>
+    <div class="fortune-modal-dialog" id="fortune-modal-dialog">
+      <!-- 頂端中央粉紅緞帶蝴蝶結 -->
+      <svg class="fortune-top-bow" viewBox="0 0 110 58" fill="none" aria-hidden="true">
+        <path d="M51 30 L28 52 L39 50 L49 36 Z" fill="#dc7d93"/>
+        <path d="M59 30 L82 52 L71 50 L61 36 Z" fill="#dc7d93"/>
+        <path d="M53 26 C35 8 15 14 19 30 C23 42 42 38 53 30 Z" fill="url(#bowL)" stroke="#c7667d" stroke-width="1.6"/>
+        <path d="M57 26 C75 8 95 14 91 30 C87 42 68 38 57 30 Z" fill="url(#bowR)" stroke="#c7667d" stroke-width="1.6"/>
+        <path d="M47 26 C38 19 30 22 31 28" stroke="#ffd8e2" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+        <path d="M63 26 C72 19 80 22 79 28" stroke="#ffd8e2" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+        <rect x="48" y="20" width="14" height="15" rx="6" fill="#eb90a5" stroke="#c7667d" stroke-width="1.6"/>
+        <defs>
+          <linearGradient id="bowL" x1="19" y1="14" x2="53" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f9c2cf"/>
+            <stop offset="100%" stop-color="#db768d"/>
+          </linearGradient>
+          <linearGradient id="bowR" x1="91" y1="14" x2="57" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f9c2cf"/>
+            <stop offset="100%" stop-color="#db768d"/>
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <!-- 左上角松枝、紅果實與垂墜粉雪花聖誕球 -->
+      <svg class="fortune-corner-holly" viewBox="0 0 116 112" fill="none" aria-hidden="true">
+        <path d="M8 22 Q44 26 88 8" stroke="#4f6d52" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M16 24 Q34 42 54 50" stroke="#5b7a5e" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M22 21 L12 10 M30 22 L24 8 M40 21 L38 7 M52 18 L54 5 M64 15 L70 3 M74 12 L84 4" stroke="#648466" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M22 25 L10 38 M32 29 L22 44 M42 35 L35 50 M52 21 L66 28 M64 17 L78 22" stroke="#58775b" stroke-width="2" stroke-linecap="round"/>
+        <path d="M36 16 Q46 12 58 14" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.82"/>
+        <!-- 紅果實 -->
+        <circle cx="56" cy="24" r="4.2" fill="#c94a5a"/>
+        <circle cx="65" cy="21" r="3.8" fill="#d95c6c"/>
+        <circle cx="61" cy="30" r="3.6" fill="#b83b4c"/>
+        <circle cx="55" cy="22.8" r="1.1" fill="#ffd9df"/>
+        <!-- 懸掛線與蝴蝶結 -->
+        <line x1="36" y1="30" x2="36" y2="62" stroke="#c97a8b" stroke-width="1.6"/>
+        <path d="M36 60 C29 54 24 58 27 63 C30 66 34 64 36 62 Z" fill="#e58ca0"/>
+        <path d="M36 60 C43 54 48 58 45 63 C42 66 38 64 36 62 Z" fill="#e58ca0"/>
+        <!-- 粉雪花聖誕球 -->
+        <circle cx="36" cy="80" r="17" fill="url(#baubleGrad)" stroke="#d99aa8" stroke-width="1.4"/>
+        <g stroke="#fff8fa" stroke-width="1.5" stroke-linecap="round" opacity="0.92">
+          <line x1="36" y1="68" x2="36" y2="92"/>
+          <line x1="25.5" y1="74" x2="46.5" y2="86"/>
+          <line x1="46.5" y1="74" x2="25.5" y2="86"/>
+          <circle cx="36" cy="80" r="3.5" fill="none"/>
+        </g>
+        <defs>
+          <radialGradient id="baubleGrad" cx="31" cy="73" r="20" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fde3e9"/>
+            <stop offset="65%" stop-color="#e7a6b4"/>
+            <stop offset="100%" stop-color="#ce8496"/>
+          </radialGradient>
+        </defs>
+      </svg>
+
+      <button type="button" class="fortune-close-x" id="btn-close-fortune" aria-label="關閉籤詩">✕</button>
+
+      <!-- 標題與標語 -->
+      <div class="fortune-xmas-header">
+        <div class="fortune-title-line">
+          <span class="fortune-rule" aria-hidden="true"></span>
+          <span class="fortune-snow-glyph" aria-hidden="true">❄</span>
+          <span class="fortune-temple-tag">研究生渡劫籤</span>
+          <span class="fortune-snow-glyph" aria-hidden="true">❄</span>
+          <span class="fortune-rule" aria-hidden="true"></span>
+        </div>
+        <p class="fortune-temple-slogan">不解惑，不消災，不保畢業。</p>
+      </div>
+
+      <!-- 粉白拐杖糖條紋內框籤紙 -->
+      <div class="fortune-candy-frame">
+        <div class="fortune-slip-paper" id="fortune-slip-paper">
+          <span class="slip-flake slip-flake-tl" aria-hidden="true">❄</span>
+          <span class="slip-flake slip-flake-bl" aria-hidden="true">❄</span>
+          <span class="slip-flake slip-flake-tr" aria-hidden="true">❄</span>
+
+          <div class="fortune-slip-head">
+            <span class="fortune-number-badge" id="fortune-number">第一籤</span>
+            <span class="fortune-level-stamp" id="fortune-level-stamp" data-severity="da-xiong">大凶</span>
+            <h2 class="fortune-subtitle" id="fortune-modal-heading">不務正業</h2>
+          </div>
+
+          <p class="fortune-poem-text" id="fortune-poem-text"></p>
+
+          <!-- 柊葉紅果分隔線 -->
+          <div class="fortune-holly-divider" aria-hidden="true">
+            <span class="fortune-holly-line"></span>
+            <svg class="fortune-mini-holly" viewBox="0 0 42 20" fill="none">
+              <path d="M21 11 C15 5 8 5 4 9 C9 12 13 15 21 12 Z" fill="#638766"/>
+              <path d="M21 11 C27 5 34 5 38 9 C33 12 29 15 21 12 Z" fill="#638766"/>
+              <circle cx="21" cy="11" r="2.7" fill="#c94657"/>
+              <circle cx="17.8" cy="14" r="2.2" fill="#d95c6c"/>
+              <circle cx="24.2" cy="14" r="2.2" fill="#b83b4c"/>
+            </svg>
+            <span class="fortune-holly-line"></span>
+          </div>
+
+          <div class="fortune-explain-zone" id="fortune-explain-zone">
+            <div class="fortune-ribbon-wrap" id="fortune-ribbon-wrap">
+              <svg class="fortune-ribbon-mini-bow" viewBox="0 0 54 24" fill="none" aria-hidden="true">
+                <path d="M25 13 C16 3 6 7 8 15 C10 21 19 19 25 15 Z" fill="#ea92a6" stroke="#c7667d" stroke-width="1.2"/>
+                <path d="M29 13 C38 3 48 7 46 15 C44 21 35 19 29 15 Z" fill="#ea92a6" stroke="#c7667d" stroke-width="1.2"/>
+                <circle cx="27" cy="14" r="4" fill="#f3abb9" stroke="#c7667d" stroke-width="1.2"/>
+              </svg>
+              <button
+                type="button"
+                class="fortune-reveal-btn"
+                id="btn-reveal-explain"
+              >
+                <span class="fortune-ribbon-inner">翻開神明解籤 <span class="fortune-chevron" aria-hidden="true">⌄</span></span>
+              </button>
+              <div class="fortune-breathe-hint">
+                <span class="fortune-breathe-line" aria-hidden="true"></span>
+                <span>請先深呼吸</span>
+                <span class="fortune-breathe-line" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <div class="fortune-explain-card" id="fortune-explain-card" hidden>
+              <span class="fortune-explain-tag">💢 神明解籤（已破功）</span>
+              <p class="fortune-explain-text" id="fortune-explain-text"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 求籤次數統計小膠囊 -->
+      <div class="fortune-stats-pill" id="fortune-stats-pill">
+        已求籤 1 次 ｜ 凶運率 100%
+      </div>
+
+      <!-- 雙按鈕列 -->
+      <div class="fortune-modal-actions">
+        <button type="button" class="fortune-pill-btn fortune-redraw-btn" id="btn-redraw-fortune">
+          不信邪，再凶一次。
+        </button>
+        <button type="button" class="fortune-pill-btn fortune-dismiss-btn" id="btn-dismiss-fortune">
+          乖乖回去寫論文
+        </button>
+      </div>
+
+      <!-- 底部雪地、小聖誕樹、粉色禮物與須知 -->
+      <div class="fortune-xmas-footer">
+        <svg class="fortune-footer-decor fortune-footer-left" viewBox="0 0 96 64" fill="none" aria-hidden="true">
+          <polygon points="22,8 6,48 38,48" fill="#829b82"/>
+          <polygon points="22,4 11,30 33,30" fill="#99b098"/>
+          <circle cx="22" cy="18" r="2" fill="#ffd9e2"/>
+          <circle cx="17" cy="34" r="2" fill="#f29cb0"/>
+          <rect x="40" y="34" width="26" height="24" rx="3" fill="#f3c5d0" stroke="#c87b8e" stroke-width="1.3"/>
+          <rect x="50" y="34" width="6" height="24" fill="#b44359"/>
+          <rect x="40" y="43" width="26" height="5" fill="#b44359"/>
+          <path d="M53 34 C48 27 42 30 45 34 Z M53 34 C58 27 64 30 61 34 Z" fill="#b44359"/>
+          <polygon points="78,34 70,56 86,56" fill="#9eb29d"/>
+        </svg>
+
+        <p class="fortune-modal-meta" id="fortune-modal-meta">
+          本廟不提供上上籤，正如研究所不保證兩年畢業。
+        </p>
+
+        <svg class="fortune-footer-decor fortune-footer-right" viewBox="0 0 96 64" fill="none" aria-hidden="true">
+          <polygon points="74,8 58,48 90,48" fill="#829b82"/>
+          <polygon points="74,4 63,30 85,30" fill="#99b098"/>
+          <circle cx="74" cy="20" r="2" fill="#ffd9e2"/>
+          <rect x="28" y="34" width="26" height="24" rx="3" fill="#f5ccd6" stroke="#c87b8e" stroke-width="1.3"/>
+          <rect x="38" y="34" width="6" height="24" fill="#b44359"/>
+          <rect x="28" y="43" width="26" height="5" fill="#b44359"/>
+          <path d="M41 34 C36 27 30 30 33 34 Z M41 34 C46 27 52 30 49 34 Z" fill="#b44359"/>
+          <circle cx="16" cy="52" r="3" fill="#c94657"/>
+          <circle cx="22" cy="54" r="2.6" fill="#d95c6c"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
