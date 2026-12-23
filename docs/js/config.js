@@ -173,18 +173,19 @@ export const MEDIAPIPE_CONFIG = {
 export function getPerformanceProfile() {
   const isSmallScreen = window.innerWidth <= 768;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const maxDpr = isSmallScreen ? 1.5 : 2;
+  // 限制最高 1.5x DPR，兼顧 Retina 清晰度並大幅降低全寬 WebGL 舞台像素填充負擔
+  const maxDpr = isSmallScreen ? 1.25 : 1.5;
 
   return {
     isSmallScreen,
     reducedMotion,
     pixelRatio: Math.min(window.devicePixelRatio || 1, maxDpr),
-    treeParticleCount: reducedMotion ? 1400 : isSmallScreen ? 1950 : 3200,
-    spiralBulbCount: isSmallScreen ? 72 : 96,
-    starSparkleCount: reducedMotion ? 16 : isSmallScreen ? 22 : 34,
-    snowCount: reducedMotion ? 8 : isSmallScreen ? 16 : 26,
-    ambientSnowCount: reducedMotion ? 2 : isSmallScreen ? 4 : 6,
+    treeParticleCount: reducedMotion ? 1100 : isSmallScreen ? 1350 : 2100,
+    spiralBulbCount: isSmallScreen ? 64 : 84,
+    starSparkleCount: reducedMotion ? 14 : isSmallScreen ? 18 : 26,
+    snowCount: reducedMotion ? 8 : isSmallScreen ? 14 : 22,
+    ambientSnowCount: reducedMotion ? 2 : isSmallScreen ? 3 : 5,
     maxOrnaments: isSmallScreen ? 18 : 24,
-    handDetectIntervalMs: isSmallScreen ? 75 : 50,
+    handDetectIntervalMs: isSmallScreen ? 85 : 66,
   };
 }
